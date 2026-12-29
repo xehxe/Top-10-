@@ -20,6 +20,18 @@ SERVICES = {   # name: (outline colour, TMDB provider ids)
     "amc":        ((255, 130, 0),   [526]),
 }
 DEFAULT_COLOUR = (215, 215, 215)
+LOGOS = {
+    "netflix": "https://github.com/bramst0ne/prism-wallpapers/blob/main/collections/networks/213-netflix/logos/color/213_color_1.png?raw=true",
+    "apple tv": "https://github.com/bramst0ne/prism-wallpapers/blob/main/collections/networks/2552-apple-tv/logos/color/2552_color_1.png?raw=true",
+    "hulu": "https://github.com/bramst0ne/prism-wallpapers/blob/main/collections/networks/453-hulu/logos/color/453_color_1.png?raw=true",
+    "prime": "https://imkaptain.github.io/nuvio-assets/assets/images/f9b1d40a.webp",
+    "disney": "https://github.com/bramst0ne/prism-wallpapers/blob/main/collections/networks/2739-disney/logos/color/2739_color_4.png?raw=true",
+    "hbo": "https://imkaptain.github.io/nuvio-assets/assets/images/6e4c10d3.webp",
+    "paramount": "https://github.com/bramst0ne/prism-wallpapers/blob/main/collections/networks/4330-paramount/logos/color/4330_color_2.png?raw=true",
+    "peacock": "https://github.com/bramst0ne/prism-wallpapers/blob/main/collections/networks/3353-peacock/logos/color/3353_color_1.png?raw=true",
+    "starz": "https://imkaptain.github.io/nuvio-assets/assets/images/262762fd.webp",
+    "amc": "https://raw.githubusercontent.com/ImKaptain/nuvio-assets/main/collections/providers/526-amc/logos/color/4661_amc_1.png"
+}
 
 def api(path, **params):
     headers = {}
@@ -56,13 +68,24 @@ def service(name):
             return value
     return DEFAULT_COLOUR, []
 
-def badges():
-    """TMDB's own square app icons for each streaming service."""
-    found = {}
-    for kind in ("movie", "tv"):
-        for p in api(f"/watch/providers/{kind}", watch_region="US").get("results", []):
-            found[p["provider_id"]] = p.get("logo_path")
-    return found
+def badge_for(name):
+    """Transparent logo: your own logos/<service>.png first, else the collection's."""
+    key = next((k for k in SERVICES if name.lower().startswith(k)), None)
+    if not key:
+        return None
+    try:
+        own = pathlib.Path("logos") / (key.replace(" ", "") + ".png")
+        if own.exists():
+            img = Image.open(own)
+        else:
+            r = requests.get(LOGOS[key], timeout=30)
+            r.raise_for_status()
+            img = Image.open(io.BytesIO(r.content))
+        img = img.convert("RGBA")
+        return img.crop(img.getchannel("A").getbbox())   # trim empty edges
+    except (OSError, requests.RequestException) as e:
+        print(f"::warning::No logo for '{name}': {e}")
+        return None
 
 def number(n, height, colour):
     """Black numeral with an outline in the service colour and a soft shadow."""
@@ -84,10 +107,14 @@ def number(n, height, colour):
 def decorate(card, rank, colour, badge, size, margin):
     """Badge in the top left corner, rank in the top right corner."""
     if badge:
-        icon = badge.resize((size, size), Image.LANCZOS)
-        mask = Image.new("L", (size, size), 0)
-        ImageDraw.Draw(mask).rounded_rectangle((0, 0, size - 1, size - 1), size // 6, fill=255)
-        card.paste(icon, (margin, margin), mask)
+        k = min(size * 2.3 / badge.width, size / badge.height)
+        icon = badge.resize((max(1, round(badge.width * k)), max(1, round(badge.height * k))), Image.LANCZOS)
+        pad = 24
+        shadow = Image.new("RGBA", (icon.width + pad * 2, icon.height + pad * 2))
+        shadow.paste((0, 0, 0, 255), (pad, pad), icon.getchannel("A"))
+        shadow = shadow.filter(ImageFilter.GaussianBlur(8))
+        card.paste(shadow, (margin - pad, margin - pad), shadow)
+        card.paste(icon, (margin, margin), icon)
     num = number(rank, int(size * 1.7), colour)
     card.paste(num, (card.width - num.width - margin // 2, margin // 2), num)
     return card
@@ -118,7 +145,6 @@ def title_logo(kind, tmdb_id):
 def main():
     (OUT / "img").mkdir(parents=True, exist_ok=True)
     catalogs = []
-    icons = badges()
     for line in open("lists.txt", encoding="utf-8"):
         line = line.strip()
         if not line or line.startswith("#"):
@@ -130,9 +156,8 @@ def main():
         except SystemExit as e:
             print(f"::warning::Skipped '{name}': {e}")
             continue
-        colour, ids = service(name)
-        path = next((icons[i] for i in ids if icons.get(i)), None)
-        badge = image(path, "w154")
+        colour, _ = service(name)
+        badge = badge_for(name)
         metas = {"movie": [], "series": []}
         rank = 0
         for item in items:
