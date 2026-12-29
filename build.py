@@ -76,7 +76,11 @@ def main():
             continue
         name, link = [p.strip() for p in line.split("|", 1)]
         list_id = re.search(r"(?:list/)?(\d+)", link).group(1)
-        items = api(f"/list/{list_id}").get("items", [])
+        try:
+            items = api(f"/list/{list_id}").get("items", [])
+        except SystemExit as e:
+            print(f"::warning::Skipped '{name}': {e}")
+            continue
         metas = {"movie": [], "series": []}
         rank = 0
         for item in items:
@@ -105,7 +109,8 @@ def main():
                 meta["background"] = "https://image.tmdb.org/t/p/w1280" + item["backdrop_path"]
             metas[stype].append(meta)
         if not rank:
-            raise SystemExit(f"No titles found for '{name}'. Is the list public?")
+            print(f"::warning::Skipped '{name}': no titles. Is the list public?")
+            continue
         for stype, found in metas.items():
             if not found:
                 continue
