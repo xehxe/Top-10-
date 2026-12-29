@@ -104,43 +104,41 @@ def number(n, height, colour):
     layer = layer.crop(layer.getbbox())
     return layer.resize((round(layer.width * height / layer.height), height))
 
-def decorate(card, rank, colour, badge, size, margin):
-    """Badge in the top left corner, rank in the top right corner."""
+def with_badge(art, badge, size, margin):
+    """Service logo in the poster's top left corner."""
     if badge:
-        k = min(size * 2.3 / badge.width, size / badge.height)
+        k = min(art.width * 0.55 / badge.width, size / badge.height)
         icon = badge.resize((max(1, round(badge.width * k)), max(1, round(badge.height * k))), Image.LANCZOS)
         pad = 24
         shadow = Image.new("RGBA", (icon.width + pad * 2, icon.height + pad * 2))
         shadow.paste((0, 0, 0, 255), (pad, pad), icon.getchannel("A"))
         shadow = shadow.filter(ImageFilter.GaussianBlur(8))
-        card.paste(shadow, (margin - pad, margin - pad), shadow)
-        card.paste(icon, (margin, margin), icon)
-    num = number(rank, int(size * 1.7), colour)
-    card.paste(num, (card.width - num.width - margin // 2, margin // 2), num)
+        art.paste(shadow, (margin - pad, margin - pad), shadow)
+        art.paste(icon, (margin, margin), icon)
+    return art
+
+def behind(card, poster, rank, colour, badge, poster_w, height):
+    """Draw the number first, then lay the poster over its right side."""
+    poster_h = poster_w * 3 // 2
+    x, y = card.width - poster_w - 10, (card.height - poster_h) // 2
+    num = number(rank, height, colour)
+    widest = x * 100 // 78                    # about a fifth goes under the poster
+    if num.width > widest:
+        num = num.resize((widest, num.height))
+    left = max(0, x - num.width * 78 // 100)
+    card.paste(num, (left, y + poster_h - num.height), num)
+    card.paste(with_badge(cover(poster, poster_w, poster_h), badge, poster_h // 11, 18), (x, y))
     return card
 
 def portrait(poster, rank, colour, badge):
-    return decorate(cover(poster, 600, 900), rank, colour, badge, 110, 28)
+    card = Image.new("RGB", (600, 900), (12, 12, 12))
+    return behind(card, poster, rank, colour, badge, 400, 420)
 
 def landscape(poster, backdrop, logo, rank, colour, badge):
-    card = cover(backdrop or poster, 1280, 720)
-    if logo:                               # title art, bottom left
-        shade = Image.linear_gradient("L").resize((1280, 360)).point(lambda v: v * 3 // 4)
-        card.paste((0, 0, 0), (0, 360, 1280, 720), shade)
-        s = min(520 / logo.width, 200 / logo.height)
-        logo = logo.resize((max(1, round(logo.width * s)), max(1, round(logo.height * s))))
-        card.paste(logo, (44, 720 - logo.height - 40), logo)
-    return decorate(card, rank, colour, badge, 130, 36)
-
-def title_logo(kind, tmdb_id):
-    try:
-        logos = api(f"/{kind}/{tmdb_id}/images", include_image_language="en,null").get("logos", [])
-        path = next(l["file_path"] for l in logos if l["file_path"].endswith(".png"))
-        r = requests.get("https://image.tmdb.org/t/p/w500" + path, timeout=30)
-        r.raise_for_status()
-        return Image.open(io.BytesIO(r.content)).convert("RGBA")
-    except (StopIteration, SystemExit, OSError, requests.RequestException):
-        return None
+    card = Image.new("RGB", (1280, 720), (12, 12, 12))
+    if backdrop:
+        card = Image.blend(card, cover(backdrop, 1280, 720), 0.35)
+    return behind(card, poster, rank, colour, badge, 460, 620)
 
 def main():
     (OUT / "img").mkdir(parents=True, exist_ok=True)
@@ -157,7 +155,7 @@ def main():
             print(f"::warning::Skipped '{name}': {e}")
             continue
         colour, _ = service(name)
-        badge = badge_for(name)
+        badge = None                           # no service logo
         metas = {"movie": [], "series": []}
         rank = 0
         for item in items:
@@ -173,7 +171,7 @@ def main():
             backdrop = image(item.get("backdrop_path"), "w1280")
             base = f"{list_id}-{rank}"
             portrait(poster, rank, colour, badge).save(OUT / "img" / f"{base}-p.jpg", quality=90)
-            logo = title_logo(kind, item["id"]) if backdrop else None
+            logo = None
             landscape(poster, backdrop, logo, rank, colour, badge).save(OUT / "img" / f"{base}-l.jpg", quality=90)
             stamps = [hashlib.md5((OUT / "img" / f"{base}-{x}.jpg").read_bytes()).hexdigest()[:8] for x in "pl"]
             meta = {
