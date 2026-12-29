@@ -1,3 +1,21 @@
 # One row per line:  Row name | TMDB list link
-# Add more lines for more rows. Order in the list = rank.
-Top 10 Shows | https://www.themoviedb.org/list/8698977-trending-shows
+# Order in the list = rank.
+Netflix Top 10 Movies | https://www.themoviedb.org/list/8691926
+Netflix Top 10 Shows | https://www.themoviedb.org/list/8691934
+Apple TV+ Top 10 Movies | https://www.themoviedb.org/list/8691948
+Apple TV+ Top 10 Shows | https://www.themoviedb.org/list/8691950
+Hulu Top 10 Movies | https://www.themoviedb.org/list/8691960
+Hulu Top 10 Shows | https://www.themoviedb.org/list/8691961
+Prime Video Top 10 Movies | https://www.themoviedb.org/list/8691940
+Prime Video Top 10 Shows | https://www.themoviedb.org/list/8691942
+Disney+ Top 10 Movies | https://www.themoviedb.org/list/8691938
+Disney+ Top 10 Shows | https://www.themoviedb.org/list/8691939
+HBO Max Top 10 Movies | https://www.themoviedb.org/list/8691936
+HBO Max Top 10 Shows | https://www.themoviedb.org/list/8691937
+Paramount+ Top 10 Movies | https://www.themoviedb.org/list/8691943
+Paramount+ Top 10 Shows | https://www.themoviedb.org/list/8691944
+Peacock Top 10 Movies | https://www.themoviedb.org/list/8679750
+Starz Top 10 Movies | https://www.themoviedb.org/list/8691952
+Starz Top 10 Shows | https://www.themoviedb.org/list/8691953
+AMC+ Top 10 Movies | https://www.themoviedb.org/list/8679755
+Top 10 Trending Shows | https://www.themoviedb.org/list/8698977-trending-shows
